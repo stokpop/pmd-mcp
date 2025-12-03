@@ -85,6 +85,7 @@ public class PmdTool {
                 cliArgs = new String[]{
                         "--file-list", tmpListFile.toAbsolutePath().toString(),
                         "-R", rulesets,
+                        "--format", format,
                         "-r", tmpReportFile.toAbsolutePath().toString(),
                         "--no-cache"
                 };
@@ -93,6 +94,7 @@ public class PmdTool {
                 cliArgs = new String[]{
                         "-d", targetPath.toAbsolutePath().toString(),
                         "-R", rulesets,
+                        "--format", format,
                         "-r", tmpReportFile.toAbsolutePath().toString(),
                         "--no-cache"
                 };
