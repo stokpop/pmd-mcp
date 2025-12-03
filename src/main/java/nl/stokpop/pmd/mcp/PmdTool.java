@@ -3,13 +3,18 @@ package nl.stokpop.pmd.mcp;
 import io.quarkiverse.mcp.server.Tool;
 import jakarta.enterprise.context.ApplicationScoped;
 import net.sourceforge.pmd.cli.PmdCli;
+import org.slf4j.bridge.SLF4JBridgeHandler;
 
 import java.io.IOException;
+import java.lang.reflect.Method;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.util.Objects;
+import java.util.logging.Level;
+import java.util.logging.LogManager;
+import java.util.logging.Logger;
 
 /**
  * MCP Tool that runs PMD on a given Java codebase and returns findings as JSON text.
@@ -24,8 +29,7 @@ public class PmdTool {
     public record PmdParams(
             String basePath,
             String rulesets,
-            String format,
-            Boolean useCliTraversal
+            String format
     ) {
     }
 
@@ -79,8 +83,7 @@ public class PmdTool {
                 Files.writeString(tmpListFile, fileList, StandardCharsets.UTF_8);
 
                 cliArgs = new String[]{
-                        "-file-list", tmpListFile.toAbsolutePath().toString(),
-//                        "-f", format,
+                        "--file-list", tmpListFile.toAbsolutePath().toString(),
                         "-R", rulesets,
                         "-r", tmpReportFile.toAbsolutePath().toString(),
                         "--no-cache"
@@ -89,36 +92,15 @@ public class PmdTool {
                 // Single file input
                 cliArgs = new String[]{
                         "-d", targetPath.toAbsolutePath().toString(),
-//                        "-f", format,
                         "-R", rulesets,
                         "-r", tmpReportFile.toAbsolutePath().toString(),
                         "--no-cache"
                 };
             }
 
-            int exit;
-            try {
-                exit = invokePmdCli(cliArgs);
-            } catch (SecurityException se) {
-                // Some environments (e.g., test harnesses) may block System.exit calls used by PMD CLI.
-                // If the report file was produced, proceed to read it; otherwise, surface a clear error.
-                if (!Files.exists(tmpReportFile)) {
-                    return errorJson("PMD execution error: SecurityException while invoking PMD CLI: " + se.getMessage());
-                }
-                exit = 0;
-            }
-            if (exit != 0 && !Files.exists(tmpReportFile)) {
-                return errorJson("PMD failed with exit code " + exit);
-            }
-            return Files.readString(tmpReportFile, StandardCharsets.UTF_8);
-        } catch (StackOverflowError soe) {
-            // If a report was already written, prefer returning it instead of an error wrapper
-            try {
-                if (tmpReportFile != null && Files.exists(tmpReportFile)) {
-                    return Files.readString(tmpReportFile, StandardCharsets.UTF_8);
-                }
-            } catch (IOException ignore) { /* fallthrough to error */ }
-            return errorJson("PMD execution error: StackOverflowError while analyzing sources. This may be caused by recursive directory traversal (e.g., symlink loops) or extremely deep trees. Try analyzing a narrower path or ensure there are no cyclic symlinks. Message: " + soe.getMessage());
+            int exit = invokePmdCli(cliArgs);
+            String reply = Files.readString(tmpReportFile, StandardCharsets.UTF_8);
+            return reply;
         } catch (Throwable t) {
             // If a report was already written, prefer returning it instead of an error wrapper
             try {
@@ -153,8 +135,26 @@ public class PmdTool {
      */
     private static int invokePmdCli(String[] args) {
         String[] withCmd = prependCommand("check", args);
-        PmdCli.main(withCmd);
-        return 0;
+        try {
+            // Workaround: prevent JUL->SLF4J bridge from causing recursive logging with JBoss LogManager
+            try { SLF4JBridgeHandler.removeHandlersForRootLogger(); } catch (Throwable ignored) { }
+            try { SLF4JBridgeHandler.uninstall(); } catch (Throwable ignored) { }
+            // Additionally, reset JUL and silence root logger to avoid any propagation back into SLF4J during PMD init
+            try {
+                LogManager.getLogManager().reset();
+                Logger root = Logger.getLogger("");
+                if (root != null) {
+                    root.setLevel(Level.OFF);
+                }
+            } catch (Throwable ignored) { }
+            Method mainWithoutExit = PmdCli.class.getDeclaredMethod("mainWithoutExit", String[].class);
+            mainWithoutExit.setAccessible(true);
+            return (int) mainWithoutExit.invoke(null, new Object[]{withCmd});
+        } catch (ReflectiveOperationException e) {
+            // Avoid printing stacktraces directly to keep logs clean during tests and runtime.
+            // The caller will handle and report errors in a controlled way.
+            throw new RuntimeException("Failed to invoke PMD CLI", e);
+        }
     }
 
     private static String[] prependCommand(String cmd, String[] args) {

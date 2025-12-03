@@ -30,7 +30,9 @@ java {
 }
 
 test {
-    systemProperty "java.util.logging.manager", "org.jboss.logmanager.LogManager"
+    // Do not override JUL LogManager in tests to avoid logging recursion between
+    // JBoss LogManager and SLF4JBridgeHandler that can cause StackOverflowError
+    // when PMD initializes logging internally.
     jvmArgs "--add-opens", "java.base/java.lang=ALL-UNNAMED"
 }
 compileJava {
