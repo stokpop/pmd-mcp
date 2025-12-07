@@ -16,6 +16,7 @@ dependencies {
     // PMD libraries to run analyses programmatically
     implementation 'net.sourceforge.pmd:pmd-core:7.18.0'
     implementation 'net.sourceforge.pmd:pmd-java:7.18.0'
+    implementation 'org.sonarsource.pmd:sonar-pmd-lib:4.2.1'
     // PMD CLI provides the entry points used to run analyses (required for in-process CLI invocation)
     implementation 'net.sourceforge.pmd:pmd-cli:7.18.0'
     testImplementation 'io.quarkus:quarkus-junit5'
@@ -27,6 +28,47 @@ version = '1.0-SNAPSHOT'
 java {
     sourceCompatibility = JavaVersion.VERSION_21
     targetCompatibility = JavaVersion.VERSION_21
+}
+
+// Generate PMD rule HTML at build time and bundle as resource
+def generatedResourcesDir = layout.buildDirectory.dir("generated-resources/main").get().asFile
+
+sourceSets {
+    main {
+        resources {
+            srcDir generatedResourcesDir
+        }
+    }
+    // Separate source set for the build-time generator to avoid classpath cycles
+    pmdGen {
+        java {
+            srcDir 'src/pmdGen/java'
+        }
+        compileClasspath += sourceSets.main.compileClasspath
+        runtimeClasspath += sourceSets.main.compileClasspath
+    }
+}
+
+configurations { pmdGenImplementation.extendsFrom implementation }
+
+dependencies {
+    // Make PMD and Sonar libs available to the generator sourceSet at compile/runtime
+    pmdGenImplementation 'net.sourceforge.pmd:pmd-core:7.18.0'
+    pmdGenImplementation 'net.sourceforge.pmd:pmd-java:7.18.0'
+    pmdGenImplementation 'org.sonarsource.pmd:sonar-pmd-lib:4.2.1'
+}
+
+tasks.register('generatePmdRulesHtml', JavaExec) {
+    group = 'build'
+    description = 'Precompute HTML snippets for PMD rules and store as a properties resource.'
+    mainClass = 'nl.stokpop.pmd.mcp.gen.PmdRulesHtmlGenerator'
+    classpath = sourceSets.pmdGen.runtimeClasspath
+    args new File(generatedResourcesDir, 'pmd/pmd-rules-html.properties').absolutePath
+}
+
+
+tasks.named('processResources') {
+    dependsOn tasks.named('generatePmdRulesHtml')
 }
 
 test {
