@@ -78,7 +78,7 @@ public class PmdRulesTool {
 
     public record ListParams(String filter) {}
 
-    @Tool(name = "list_pmd_rules", description = "List PMD Java rules with metadata and resource ids (pmd:java:RuleName)")
+    @Tool(name = "list_pmd_rules", description = "List PMD Java rules (and jPinpoint when available) with metadata and resource ids. Id formats: pmd:java:<RuleName> and pmd:jpinpoint-java:<RuleName>.")
     public List<Map<String, Object>> listRules(ListParams params) {
         String filter = params != null ? params.filter() : null;
         List<Map<String, Object>> out = new ArrayList<>();
@@ -104,7 +104,7 @@ public class PmdRulesTool {
 
     public record RuleIdParams(String id) {}
 
-    @Tool(name = "get_pmd_rule_html", description = "Get HTML documentation for a PMD rule (id: pmd:java:RuleName)")
+    @Tool(name = "get_pmd_rule_html", description = "Get the HTML description for a rule id. Supports PMD (pmd:java:<RuleName>) and jPinpoint (pmd:jpinpoint-java:<RuleName>), e.g. pmd:jpinpoint-java:AvoidCalendar. Returns { mimeType, html }.")
     public String getRuleHtml(RuleIdParams params) {
         Objects.requireNonNull(params, "params must not be null");
         String id = params.id();

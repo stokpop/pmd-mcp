@@ -71,6 +71,12 @@ The tool runs PMD in‑process using PMD 7’s public CLI API (no external proce
 
 IMPORTANT: Always provide `basePath` as a full absolute path. MCP servers may run with a different working directory than your project, and relative paths can resolve incorrectly.
 
+Supported rulesets:
+
+- Standard PMD 7 Java categories like `category/java/bestpractices.xml`, `category/java/errorprone.xml`, etc.
+- jPinpoint Java ruleset is bundled at build time and can also be used: `pmd/jpinpoint/jpinpoint-java-rules.xml`.
+  - Example: `rulesets="category/java/errorprone.xml,pmd/jpinpoint/jpinpoint-java-rules.xml"`.
+
 Output:
 
 - Raw PMD renderer output from PMD 7 (JSON if `format=json`).
@@ -109,7 +115,7 @@ Using an MCP client, call the tool with params:
   "name": "run_pmd",
   "arguments": {
     "basePath": "/absolute/full/path/to/java/project",
-    "rulesets": "category/java/bestpractices.xml,category/java/errorprone.xml",
+    "rulesets": "category/java/bestpractices.xml,category/java/errorprone.xml,pmd/jpinpoint/jpinpoint-java-rules.xml",
     "format": "json",
     "useCliTraversal": true
   }
@@ -123,3 +129,60 @@ The result will be PMD 7’s renderer output.
 - Default rulesets target common Java issues; customize via the `rulesets` argument.
 - Ensure the analyzed project sources are available and readable by the server process.
 - When `useCliTraversal` is true, PMD will recurse directories itself (like the `pmd` CLI). On some file trees this can hit symlink loops or very deep trees; if you encounter a StackOverflowError, rerun with `useCliTraversal=false` (the default) so the tool enumerates files safely.
+
+### Tool: list_pmd_rules
+
+- name: `list_pmd_rules`
+- description: List PMD rules that this server knows about (including jPinpoint rules when available) with basic metadata.
+- input params:
+  - `filter` (string, optional): filter string to narrow the list client-side (implementation-defined on the client; the server returns all). Pass an empty string to receive everything.
+
+### Tool: get_pmd_rule_html
+
+- name: `get_pmd_rule_html`
+- description: Retrieve the HTML description for a PMD rule id. This works for both standard PMD rules and the bundled jPinpoint rules.
+- input params:
+  - `id` (string, required): PMD rule id in the form `pmd:java:<RuleName>` for PMD categories, or `pmd:jpinpoint-java:<RuleName>` for jPinpoint rules. Examples:
+    - `pmd:java:GuardLogStatement` (PMD rule)
+    - `pmd:jpinpoint-java:AvoidCalendar` (jPinpoint rule)
+
+Returned value is the rule’s HTML description that you can render in your client.
+
+### MCP agent prompt examples
+
+Below are example prompts you can paste into your MCP client/agent to drive the tools effectively.
+
+- Discover available Java and jPinpoint rules, then open docs:
+  - Prompt: "List all PMD rules that mention logging or calendar, then fetch the HTML doc for the most relevant one."
+  - Tool flow:
+    1) `list_pmd_rules` with `filter="log"` or `filter="calendar"`
+    2) Pick an id like `pmd:java:GuardLogStatement` or `pmd:jpinpoint-java:AvoidCalendar`
+    3) `get_pmd_rule_html` with `id`
+
+- Run PMD using standard and jPinpoint rulesets:
+  - Prompt: "Analyze this project with PMD error-prone and jPinpoint rules, return JSON. Base path is /absolute/path/to/project."
+  - Tool call:
+    ```json
+    {
+      "name": "run_pmd",
+      "arguments": {
+        "basePath": "/absolute/path/to/project",
+        "rulesets": "category/java/errorprone.xml,pmd/jpinpoint/jpinpoint-java-rules.xml",
+        "format": "json"
+      }
+    }
+    ```
+
+- Get rule docs for display in UI:
+  - Prompt: "Show the HTML description for `pmd:jpinpoint-java:AvoidCalendar`."
+  - Tool call:
+    ```json
+    {
+      "name": "get_pmd_rule_html",
+      "arguments": { "id": "pmd:jpinpoint-java:AvoidCalendar" }
+    }
+    ```
+
+- Explore and then run with a custom set:
+  - Prompt: "Find concurrency-related rules, show the first three ids, and run PMD with those plus PMD error-prone. Project at /abs/path."
+  - Suggested flow: `list_pmd_rules` with `filter="thread"` → choose ids → construct `rulesets` string → call `run_pmd`.

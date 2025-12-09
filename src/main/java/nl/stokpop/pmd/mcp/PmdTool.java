@@ -43,7 +43,7 @@ public class PmdTool {
      * NOTE: Provide basePath as a full absolute path. Relative paths may not resolve correctly when the MCP server runs in a different working directory.
      * @return JSON string with PMD findings (the PMD JSON report). If no issues found, returns an empty "[]" list in the JSON report field.
      */
-    @Tool(name = "run_pmd", description = "Run PMD on a Java codebase and return the findings as JSON. Provide basePath as a full absolute path.")
+    @Tool(name = "run_pmd", description = "Run PMD 7 on a Java codebase and return the renderer output (default: JSON). Provide basePath as a full absolute path. Rulesets: standard PMD categories (e.g. category/java/errorprone.xml) and the bundled jPinpoint ruleset via 'pmd/jpinpoint/jpinpoint-java-rules.xml'. Example rulesets: 'category/java/errorprone.xml,pmd/jpinpoint/jpinpoint-java-rules.xml'. Default rulesets when omitted: category/java/bestpractices.xml,category/java/errorprone.xml,category/java/performance.xml.")
     public String runPmd(PmdParams params) {
         Objects.requireNonNull(params, "params must not be null");
 
