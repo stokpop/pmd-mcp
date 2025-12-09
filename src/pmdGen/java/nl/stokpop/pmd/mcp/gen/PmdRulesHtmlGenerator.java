@@ -36,6 +36,7 @@ public final class PmdRulesHtmlGenerator {
             "category/java/documentation.xml",
             "category/java/multithreading.xml"
     );
+    private static final String JPINPOINT_RULESET_CLASSPATH = "pmd/jpinpoint/jpinpoint-java-rules.xml";
 
     private PmdRulesHtmlGenerator() { }
 
@@ -57,6 +58,16 @@ public final class PmdRulesHtmlGenerator {
                 }
             } catch (RuntimeException ignored) { }
         }
+
+        // Also include jPinpoint ruleset if present on the classpath (downloaded during build)
+        try {
+            RuleSet jp = loader.loadFromResource(JPINPOINT_RULESET_CLASSPATH);
+            for (Rule r : jp.getRules()) {
+                String id = toJpinpointResourceId(r);
+                String html = renderHtml(r);
+                htmlById.put(id, html);
+            }
+        } catch (RuntimeException ignored) { }
 
         Properties props = new Properties();
         for (Map.Entry<String, String> e : htmlById.entrySet()) {
@@ -90,6 +101,7 @@ public final class PmdRulesHtmlGenerator {
     }
 
     private static String toResourceId(Rule rule) { return "pmd:java:" + rule.getName(); }
+    private static String toJpinpointResourceId(Rule rule) { return "pmd:jpinpoint-java:" + rule.getName(); }
 
     private static String renderHtml(Rule rule) {
         String md = loadSonarMarkdown(rule.getName()).orElse(null);

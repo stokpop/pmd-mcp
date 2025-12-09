@@ -44,6 +44,10 @@ sourceSets {
         java {
             srcDir 'src/pmdGen/java'
         }
+        // Also include generated resources so the generator can see downloaded assets
+        resources {
+            srcDir generatedResourcesDir
+        }
         compileClasspath += sourceSets.main.compileClasspath
         runtimeClasspath += sourceSets.main.compileClasspath
     }
@@ -69,6 +73,38 @@ tasks.register('generatePmdRulesHtml', JavaExec) {
 
 tasks.named('processResources') {
     dependsOn tasks.named('generatePmdRulesHtml')
+}
+
+// Download external jPinpoint ruleset at build time into generated resources
+def jpinpointRulesDir = new File(generatedResourcesDir, 'pmd/jpinpoint')
+def jpinpointRulesFile = new File(jpinpointRulesDir, 'jpinpoint-java-rules.xml')
+
+tasks.register('downloadJpinpointRules') {
+    group = 'build'
+    description = 'Download jPinpoint PMD ruleset and copy into generated resources.'
+    outputs.file(jpinpointRulesFile)
+    doLast {
+        jpinpointRulesDir.mkdirs()
+        def url = new URL('https://raw.githubusercontent.com/jborgers/PMD-jPinpoint-rules/refs/heads/pmd7/rulesets/java/jpinpoint-java-rules.xml')
+        url.withInputStream { is ->
+            jpinpointRulesFile.withOutputStream { os ->
+                os << is
+            }
+        }
+        println "[DEBUG_LOG] Downloaded jPinpoint ruleset to: ${jpinpointRulesFile.absolutePath}"
+    }
+}
+
+// Ensure downloads happen before generating HTML and before packaging resources
+tasks.named('generatePmdRulesHtml') {
+    dependsOn tasks.named('downloadJpinpointRules')
+}
+tasks.named('processResources') {
+    dependsOn tasks.named('downloadJpinpointRules')
+}
+// pmdGen source set also processes resources; ensure it runs after download as well
+tasks.named('processPmdGenResources') {
+    dependsOn tasks.named('downloadJpinpointRules')
 }
 
 test {

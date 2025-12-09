@@ -35,6 +35,7 @@ public class PmdRulesTool {
             "category/java/documentation.xml",
             "category/java/multithreading.xml"
     );
+    private static final String JPINPOINT_RULESET_CLASSPATH = "pmd/jpinpoint/jpinpoint-java-rules.xml";
 
     private final Map<String, Rule> rulesById = new TreeMap<>();
     private final Map<String, String> precomputedHtmlById = new TreeMap<>();
@@ -50,6 +51,13 @@ public class PmdRulesTool {
                 }
             } catch (RuntimeException ignored) { }
         }
+        // Also load jPinpoint ruleset if present (downloaded at build time)
+        try {
+            RuleSet jp = loader.loadFromResource(JPINPOINT_RULESET_CLASSPATH);
+            for (Rule r : jp.getRules()) {
+                rulesById.put(PmdRulesDocUtils.toJpinpointResourceId(r), r);
+            }
+        } catch (RuntimeException ignored) { }
         // Load precomputed HTML if available (generated at build time)
         try (InputStream is = resourceStream("pmd/pmd-rules-html.properties")) {
             if (is != null) {

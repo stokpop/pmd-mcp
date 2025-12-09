@@ -22,6 +22,10 @@ final class PmdRulesDocUtils {
         return "pmd:java:" + rule.getName();
     }
 
+    static String toJpinpointResourceId(Rule rule) {
+        return "pmd:jpinpoint-java:" + rule.getName();
+    }
+
     static String renderHtml(Rule rule) {
         String md = loadSonarMarkdown(rule.getName()).orElse(null);
         if (md != null && !md.isBlank()) {
